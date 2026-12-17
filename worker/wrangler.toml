@@ -1,0 +1,24 @@
+# Cloudflare Worker for the collaborative video review tool.
+# Replace the placeholders below before deploying. Do NOT put secrets here:
+#   wrangler secret put BOX_CLIENT_SECRET
+#   wrangler secret put SESSION_SECRET
+#   wrangler secret put TOKEN_ENCRYPTION_KEY   # base64-encoded 32 random bytes
+# Create the database with:  wrangler d1 create video-check
+# Apply the schema with:     wrangler d1 execute video-check --file=./schema.sql
+
+name = "video-check-worker"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+# Public Box OAuth client id (not a secret).
+BOX_CLIENT_ID = "REPLACE_WITH_BOX_CLIENT_ID"
+# Exact GitHub Pages origin allowed by CORS (comma-separated for several,
+# e.g. "https://example.github.io,http://localhost:8000" for local dev).
+APP_ORIGIN = "https://example.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "video-check"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"

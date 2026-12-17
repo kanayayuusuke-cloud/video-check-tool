@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>動画チェックツール</title>
+<meta name="description" content="動画に時刻・ピン付きコメントを付けて、修正指示を共有できる無料ツール。">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%2300aecd'/%3E%3Cpolygon points='38,28 76,50 38,72' fill='white'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <button class="brand" id="brandBtn" type="button" aria-label="プロジェクト一覧へ">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="20" fill="#00aecd"/><polygon points="38,28 76,50 38,72" fill="#fff"/></svg>
+    <span>動画チェック</span>
+  </button>
+  <span id="modeBadge" class="mode-badge">デモ版</span>
+  <p class="privacy-note" id="privacyNote">データはこのブラウザ内に保存されます。</p>
+  <div class="topbar-actions">
+    <button class="btn btn-ghost btn-small" id="helpBtn" type="button" title="キーボードショートカット（?）">? ヘルプ</button>
+    <span id="authArea" class="auth-area"></span>
+  </div>
+</header>
+
+<main>
+  <!-- ===== ログイン案内（共同編集モード・未ログイン） ===== -->
+  <section id="loginView" hidden>
+    <div class="empty login-box">
+      <h1>ログインが必要です</h1>
+      <p>共同編集モードでは、オーナーはBoxアカウントでログインしてプロジェクトを管理します。<br>
+      共有リンクを受け取った方は、そのリンクを開くだけでコメントできます（ログイン不要）。</p>
+      <p><button class="btn btn-primary" id="loginBtn" type="button">Boxでログイン</button></p>
+      <p class="hint" id="loginError" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <!-- ===== プロジェクト一覧 ===== -->
+  <section id="listView" hidden>
+    <div class="list-head">
+      <h1>プロジェクト</h1>
+      <div class="list-actions">
+        <label class="btn btn-ghost" for="importFile" id="importLabel">JSONを読み込む</label>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+        <button class="btn btn-primary" id="newProjectBtn" type="button">＋ 新規プロジェクト</button>
+      </div>
+    </div>
+    <form id="newProjectForm" class="panel" hidden>
+      <label>プロジェクト名
+        <input id="newProjectName" type="text" placeholder="例：商品紹介動画 初稿チェック" required maxlength="120">
+      </label>
+      <div class="row">
+        <button class="btn btn-primary" type="submit">作成する</button>
+        <button class="btn btn-ghost" type="button" id="cancelNewProject">キャンセル</button>
+      </div>
+    </form>
+    <div class="toolbar">
+      <input id="searchInput" type="search" placeholder="プロジェクト名で検索" aria-label="プロジェクト名で検索">
+      <select id="projectFilter" aria-label="絞り込み">
+        <option value="all">すべて</option>
+        <option value="open">未対応あり</option>
+        <option value="進行中">進行中</option>
+        <option value="確認中">確認中</option>
+        <option value="承認済み">承認済み</option>
+        <option value="完了">完了</option>
+      </select>
+    </div>
+    <div id="projectGrid" class="project-grid"></div>
+    <div id="emptyState" class="empty" hidden>
+      <h2>まだプロジェクトがありません</h2>
+      <p>「新規プロジェクト」から作って、動画URL（YouTube / Vimeo / Googleドライブ / Box共有リンク / mp4）や動画ファイルを登録してください。</p>
+      <p id="emptyImportHint">受け取ったプロジェクトJSONがある場合は「JSONを読み込む」から開けます。</p>
+    </div>
+  </section>
+
+  <!-- ===== レビュー ===== -->
+  <section id="reviewView" hidden>
+    <div class="review-head">
+      <button class="btn btn-ghost" id="backBtn" type="button">← 一覧へ</button>
+      <div class="review-title-wrap">
+        <h1 id="reviewTitle"></h1>
+        <p class="current-version-label" id="currentVersionLabel"></p>
+      </div>
+      <label class="status-label" id="projectStatusWrap">状態
+        <select id="projectStatus">
+          <option>進行中</option><option>確認中</option><option>承認済み</option><option>完了</option>
+        </select>
+      </label>
+      <button class="btn btn-primary" id="shareBtn" type="button" hidden>共有</button>
+    </div>
+
+    <div class="version-bar">
+      <div id="versionTabs" class="version-tabs" role="tablist" aria-label="版の切り替え"></div>
+      <button class="btn btn-ghost" id="toggleAddVersion" type="button">＋ 版を追加</button>
+    </div>
+
+    <div id="addVersionPanel" class="panel" hidden>
+      <h2>動画の版を追加</h2>
+      <label>版の名前
+        <input id="versionName" type="text" placeholder="例：初稿 / 修正版2（空欄なら自動）" maxlength="80">
+      </label>
+      <div class="segmented" role="tablist" aria-label="追加方法">
+        <button type="button" class="seg-btn active" data-source-tab="url">URLで登録</button>
+        <button type="button" class="seg-btn" data-source-tab="box" id="boxTabBtn" hidden>Boxから選ぶ</button>
+        <button type="button" class="seg-btn" data-source-tab="file" id="fileTabBtn">ファイルを登録</button>
+      </div>
+
+      <div data-source-panel="url">
+        <label>動画URL（YouTube / Vimeo / Googleドライブ共有リンク / Box共有リンク / mp4・webm直リンク）
+          <input id="versionUrl" type="url" placeholder="https://...">
+        </label>
+        <div class="row">
+          <button class="btn btn-primary" id="addUrlVersionBtn" type="button">この版を追加</button>
+        </div>
+      </div>
+
+      <div data-source-panel="box" hidden>
+        <div class="box-picker-head">
+          <nav id="boxBreadcrumb" class="breadcrumb" aria-label="Boxフォルダ"></nav>
+          <form id="boxSearchForm" class="box-search">
+            <input id="boxSearchInput" type="search" placeholder="Box内を検索" aria-label="Box内を検索">
+            <button class="btn btn-ghost" type="submit">検索</button>
+          </form>
+        </div>
+        <p id="boxPickerStatus" class="hint" aria-live="polite"></p>
+        <ul id="boxEntries" class="box-entries"></ul>
+        <div class="row">
+          <button class="btn btn-ghost" id="boxLoadMoreBtn" type="button" hidden>もっと読み込む</button>
+        </div>
+        <p class="hint">動画ファイルをクリックすると、そのファイルが新しい版として登録されます。</p>
+      </div>
+
+      <div data-source-panel="file" hidden>
+        <p class="hint" id="filePanelHint">この端末の動画ファイルを選んでください。デモ版ではファイルはこのブラウザ内（IndexedDB）に保存されます。大きなファイルはブラウザの保存容量を超える場合があります。その場合はYouTube限定公開・Vimeo・GoogleドライブのURL登録がおすすめです。</p>
+        <label>動画ファイル
+          <input id="versionFile" type="file" accept="video/*">
+        </label>
+        <p id="versionFileInfo" class="hint" aria-live="polite"></p>
+        <div class="progress-wrap" id="uploadProgressWrap" hidden>
+          <div class="progress-bar"><div id="uploadProgressFill" class="progress-fill"></div></div>
+          <p class="hint" id="uploadProgressLabel" aria-live="polite"></p>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary" id="addFileVersionBtn" type="button">この版を追加</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <button class="btn btn-ghost" type="button" id="cancelAddVersion">閉じる</button>
+      </div>
+    </div>
+
+    <div id="noVersion" class="empty" hidden>
+      <h2>まだ動画が登録されていません</h2>
+      <p id="noVersionHint">「＋ 版を追加」から動画URLか動画ファイルを登録してください。</p>
+    </div>
+
+    <div class="mobile-tabs" id="mobileTabs" hidden>
+      <button type="button" class="mobile-tab active" data-mobile-tab="comments">コメント</button>
+      <button type="button" class="mobile-tab" data-mobile-tab="tools">共有・書き出し</button>
+    </div>
+
+    <div id="reviewBody" class="review-body">
+      <div class="player-column">
+        <div id="playerWrap" class="player-wrap">
+          <div id="playerHost" class="player-host"></div>
+          <div id="pinDots" class="pin-dots"></div>
+          <div id="pinOverlay" class="pin-overlay" hidden title="ピンを刺す位置をクリック"></div>
+          <div id="pinMarker" class="pin-marker" hidden></div>
+        </div>
+        <p id="playerNote" class="hint"></p>
+        <div class="row" id="openOriginalRow" hidden>
+          <a class="btn btn-ghost" id="openOriginalLink" href="#" target="_blank" rel="noopener">元の動画を新しいタブで開く</a>
+          <span class="hint">埋め込みが真っ白・再生できないときは、こちらで開けるか確認してください。</span>
+        </div>
+        <div class="row" id="boxFallbackRow" hidden>
+          <button class="btn btn-ghost" id="boxEmbedFallbackBtn" type="button">埋め込み表示で開く</button>
+          <span class="hint">埋め込み表示では再生位置を取得できないため、コメントの時刻は手で入力してください。</span>
+        </div>
+
+        <div class="controls">
+          <button class="btn btn-ghost" id="playBtn" type="button">再生</button>
+          <button class="btn btn-ghost" id="back5Btn" type="button">−5秒</button>
+          <button class="btn btn-ghost" id="fwd5Btn" type="button">＋5秒</button>
+          <button class="btn btn-ghost" id="frameBackBtn" type="button" title="1フレーム戻る（1/30秒）">◂ 1F</button>
+          <button class="btn btn-ghost" id="frameFwdBtn" type="button" title="1フレーム進む（1/30秒）">1F ▸</button>
+          <label class="inline-label">速度
+            <select id="speedSelect">
+              <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+              <option value="0.75">0.75×</option><option value="1" selected>1×</option>
+              <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+            </select>
+          </label>
+          <button class="btn btn-ghost" id="fullscreenBtn" type="button">全画面</button>
+          <button class="btn btn-primary" id="commentHereBtn" type="button">＋ この位置にコメント</button>
+        </div>
+        <div class="seek-row">
+          <span id="timeLabel" class="time-label">0:00 / 0:00</span>
+          <div class="seek-wrap">
+            <input id="seekBar" type="range" min="0" max="1000" value="0" step="1" aria-label="再生位置">
+            <div id="timelineMarkers" class="timeline-markers"></div>
+          </div>
+        </div>
+        <p class="hint">動画やシークバーをクリックすると、その時刻にコメントできます（キー操作：Space 再生/停止、←→ ±5秒、C コメント）。埋め込み動画（YouTube / Vimeo / Googleドライブ / Box共有リンク）では再生位置の取得やシークが制限される場合があります。その場合はコメント欄の時刻を手で直してください。</p>
+
+        <div id="toolsColumn" class="tools-column">
+          <div class="panel share-panel">
+            <h2>共有・書き出し</h2>
+            <div class="row wrap">
+              <button class="btn btn-ghost" id="exportJsonBtn" type="button">プロジェクトJSONを書き出す</button>
+              <button class="btn btn-ghost" id="bulkImageBtn" type="button">LINE用指摘画像をまとめて作る（未対応・対応中）</button>
+            </div>
+            <p class="hint" id="exportHint">JSONを相手に渡すと、相手もこのページで同じプロジェクトを開けます。URL登録の動画はそのまま再生できますが、端末ファイルで登録した動画はJSONに含まれません（相手側で同じファイルを登録し直してください）。</p>
+            <div id="bulkResults" class="bulk-results"></div>
+          </div>
+
+          <div class="panel share-panel">
+            <h2>外注さんへ送るパッケージ</h2>
+            <textarea id="editorPackage" rows="10" readonly></textarea>
+            <div class="row">
+              <button class="btn btn-primary" id="copyPackageBtn" type="button">コピーする</button>
+              <span id="copyResult" class="hint" aria-live="polite"></span>
+            </div>
+            <h3>返信を取り込む</h3>
+            <p class="hint">相手の返信を貼ると、番号ごとにステータスが更新されます。例：「#1 対応済み」「#2 質問：ここはどうしますか」「全て対応済み」</p>
+            <textarea id="replyImport" rows="5" placeholder="#1 対応済み&#10;#2 質問：テロップの色は赤でいいですか"></textarea>
+            <div class="row">
+              <button class="btn btn-ghost" id="importReplyBtn" type="button">返信を取り込む</button>
+              <span id="importReplyResult" class="hint" aria-live="polite"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="comments-column" id="commentsColumn">
+        <form id="commentForm" class="panel comment-form">
+          <div class="composer-head">
+            <span class="avatar" id="composerAvatar">あ</span>
+            <span class="composer-name" id="composerName">あなた</span>
+            <button type="button" class="time-chip" id="timeChip" title="コメントする時刻（クリックで編集）">0:00</button>
+            <input id="commentTime" type="text" inputmode="numeric" placeholder="0:00" size="8"
+                   aria-label="コメント時刻" hidden>
+          </div>
+          <label class="visually-hidden" for="commentText">指摘・コメント</label>
+          <textarea id="commentText" rows="3" placeholder="この時刻への指摘・コメントを書く（例：ここのテロップ、誤字があります）"></textarea>
+          <div class="composer-actions">
+            <button class="btn btn-ghost btn-small" id="pinModeBtn" type="button" aria-pressed="false">ピンを刺す</button>
+            <span id="pinState" class="hint">ピンなし</span>
+            <button class="btn btn-ghost btn-small" id="clearPinBtn" type="button" hidden>ピンを消す</button>
+            <span class="spacer"></span>
+            <button class="btn btn-primary" type="submit" id="commentSubmitBtn">コメントする</button>
+          </div>
+          <p class="hint">「ピンを刺す」を押してから動画の上をクリックすると、その位置にピンが付きます。</p>
+        </form>
+        <p id="viewOnlyNote" class="panel hint" hidden>この共有リンクは閲覧のみです。コメントはできません。</p>
+
+        <div class="comments-head">
+          <h2>コメント <span id="commentCount"></span></h2>
+          <label class="follow-label"><input type="checkbox" id="followPlayback" checked> 再生に追従</label>
+          <select id="commentFilter" aria-label="コメントの絞り込み">
+            <option value="all">すべて</option>
+            <option value="open">未対応・対応中</option>
+            <option value="未対応">未対応</option>
+            <option value="対応中">対応中</option>
+            <option value="修正済み">修正済み</option>
+            <option value="確認OK">確認OK</option>
+          </select>
+        </div>
+        <div id="commentList" class="comment-list"></div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p id="footerNote">動画チェックツール（オープンソース / MIT）— デモモードではデータはこのブラウザ内に保存されます。</p>
+</footer>
+
+<!-- ===== 共有モーダル ===== -->
+<div class="modal-backdrop" id="shareModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="modal-head">
+      <h2 id="shareModalTitle">共有リンク</h2>
+      <button class="btn btn-ghost btn-small" type="button" data-close-modal>閉じる</button>
+    </div>
+    <p class="hint">リンクを開いた人は、表示名を入れるだけでコメントできます（アカウント不要）。</p>
+    <div class="row wrap">
+      <label class="inline-label">権限
+        <select id="shareRole">
+          <option value="edit">編集可（コメントできる）</option>
+          <option value="view">閲覧のみ</option>
+        </select>
+      </label>
+      <label class="inline-label">有効期限
+        <select id="shareExpiry">
+          <option value="">無期限</option>
+          <option value="7">7日</option>
+          <option value="30" selected>30日</option>
+          <option value="90">90日</option>
+        </select>
+      </label>
+      <button class="btn btn-primary" id="createShareLinkBtn" type="button">リンクを作成</button>
+    </div>
+    <div id="newShareLinkWrap" hidden>
+      <label>新しい共有リンク（この画面を閉じると再表示できません）
+        <input id="newShareLink" type="text" readonly>
+      </label>
+      <div class="row">
+        <button class="btn btn-primary" id="copyShareLinkBtn" type="button">リンクをコピー</button>
+        <span class="hint" id="copyShareResult" aria-live="polite"></span>
+      </div>
+    </div>
+    <h3>発行済みリンク</h3>
+    <p class="hint" id="shareListStatus" aria-live="polite"></p>
+    <ul id="shareLinkList" class="share-link-list"></ul>
+  </div>
+</div>
+
+<!-- ===== ゲスト表示名モーダル ===== -->
+<div class="modal-backdrop" id="nameModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="nameModalTitle">
+    <h2 id="nameModalTitle">表示名を入れてください</h2>
+    <p class="hint">コメントに表示される名前です。アカウント登録は不要です。この端末に記憶されます。</p>
+    <form id="nameForm">
+      <label>表示名
+        <input id="displayNameInput" type="text" maxlength="40" placeholder="例：田中（編集）" required>
+      </label>
+      <div class="row">
+        <button class="btn btn-primary" type="submit">この名前で開く</button>
+      </div>
+      <p class="hint" id="nameError" aria-live="polite"></p>
+    </form>
+  </div>
+</div>
+
+<!-- ===== ヘルプモーダル ===== -->
+<div class="modal-backdrop" id="helpModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal-head">
+      <h2 id="helpModalTitle">キーボードショートカット</h2>
+      <button class="btn btn-ghost btn-small" type="button" data-close-modal>閉じる</button>
+    </div>
+    <table class="shortcut-table">
+      <tr><td><kbd>Space</kbd> / <kbd>K</kbd></td><td>再生 / 一時停止</td></tr>
+      <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>5秒戻る / 進む</td></tr>
+      <tr><td><kbd>J</kbd> / <kbd>L</kbd></td><td>10秒戻る / 進む</td></tr>
+      <tr><td><kbd>C</kbd></td><td>今の時刻にコメント（コメント欄へ移動）</td></tr>
+      <tr><td><kbd>?</kbd></td><td>このヘルプを開く</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>ダイアログを閉じる / ピン指定をやめる</td></tr>
+    </table>
+    <p class="hint">コメントの入力中はショートカットは働きません。動画やシークバーをクリックしても、その時刻にコメントできます。</p>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden role="status"></div>
+<script src="config.js"></script>
+<script src="sha1.js"></script>
+<script src="remote.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
