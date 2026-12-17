@@ -7,5 +7,5 @@
  * ※ ここに秘密情報（トークン等）は書かないでください。認証はCookie／共有リンクで行います。
  */
 window.VIDEO_CHECK_CONFIG = {
-  apiBaseUrl: "",
+  apiBaseUrl: "https://video-check-worker.kanayayuusuke.workers.dev",
 };
