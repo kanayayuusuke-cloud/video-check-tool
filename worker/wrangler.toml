@@ -16,9 +16,9 @@ workers_dev = true
 BOX_CLIENT_ID = "REPLACE_WITH_BOX_CLIENT_ID"
 # Exact GitHub Pages origin allowed by CORS (comma-separated for several,
 # e.g. "https://example.github.io,http://localhost:8000" for local dev).
-APP_ORIGIN = "https://example.github.io"
+APP_ORIGIN = "https://kanayayuusuke-cloud.github.io"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "video-check"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "de5772b4-382d-45f1-92e5-9f7f296fecd4"
