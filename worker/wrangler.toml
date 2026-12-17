@@ -13,7 +13,7 @@ workers_dev = true
 
 [vars]
 # Public Box OAuth client id (not a secret).
-BOX_CLIENT_ID = "REPLACE_WITH_BOX_CLIENT_ID"
+BOX_CLIENT_ID = "xypqkahbz2a1kkwy72h8onyd11vg76it"
 # Exact GitHub Pages origin allowed by CORS (comma-separated for several,
 # e.g. "https://example.github.io,http://localhost:8000" for local dev).
 APP_ORIGIN = "https://kanayayuusuke-cloud.github.io"
